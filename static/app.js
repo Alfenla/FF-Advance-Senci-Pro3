@@ -1,0 +1,12 @@
+const $=id=>document.getElementById(id),K=["general","red_dot","2x","4x","sniper","free_look"],L={general:"General",red_dot:"Red Dot","2x":"2X","4x":"4X",sniper:"Sniper",free_look:"Free Look"};let current=null;
+function n(id,min,max){let v=Number($(id).value);if(!Number.isFinite(v)||v<min||v>max)throw Error(id+" out of range");return v}
+function device(){return {model:$("model").value,ram_gb:n("ram",2,24),dpi:n("dpi",160,1000),screen_inches:n("screen",4,8.5),touch_hz:n("touch",60,480),target_fps:n("fps",30,240),performance:$("performance").value}}
+async function post(url,data){let r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)}),j=await r.json();if(!r.ok)throw Error(j.error||"Request failed");return j}
+function show(r){current=r;$("empty").hidden=true;$("output").hidden=false;$("calibrate").disabled=false;$("settings").innerHTML=K.map(k=>'<div class="tile"><small>'+L[k]+'</small><b>'+r.settings[k]+'</b></div>').join("");$("notice").textContent=r.notice||""}
+async function load(){let a=await(await fetch("/api/profiles")).json();$("profiles").innerHTML=a.length?a.map(p=>'<div class="profile"><span>'+p.name+' · '+p.result.settings.general+' General</span><span><button class="mini" data-load="'+p.id+'">LOAD</button> <button class="mini secondary" data-del="'+p.id+'">DELETE</button></span></div>').join(""):"No saved profiles."}
+$("generate").onclick=async()=>{try{let d={device:device(),play_style:$("style").value,control:$("control").value};let r=await post("/api/generate",d);show(r.result);load()}catch(e){alert(e.message)}};
+$("calibrate").onclick=async()=>{try{if(!current)throw Error("Generate first");let d={device:device(),settings:current.settings,overshoot:n("over",0,100),undershoot:n("under",0,100),tracking_score:n("tracking",0,100),stability_score:n("stability",0,100)};let r=await post("/api/calibrate",d);show(r.result);load()}catch(e){alert(e.message)}};
+$("profiles").addEventListener("click",async e=>{let id=e.target.dataset.load,del=e.target.dataset.del;if(id){let r=await fetch("/api/profiles/"+id);show((await r.json()).result)}if(del){await fetch("/api/profiles/"+del,{method:"DELETE"});load()}});
+$("copy").onclick=()=>navigator.clipboard.writeText(K.map(k=>L[k]+": "+current.settings[k]).join("\n"));
+$("download").onclick=()=>{let a=document.createElement("a"),u=URL.createObjectURL(new Blob([JSON.stringify(current,null,2)],{type:"application/json"}));a.href=u;a.download="ff-sensitivity.json";a.click();URL.revokeObjectURL(u)};
+load();
