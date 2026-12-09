@@ -12,3 +12,5 @@ Offline WebView APK uses the matching client-side calculation and stores profile
 
 ## Tests
 `python -m unittest discover -s tests -v`
+
+Rebuild branch: original source-based clean project layout.
