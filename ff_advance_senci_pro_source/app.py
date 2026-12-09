@@ -1,7 +1,7 @@
 from pathlib import Path
 from flask import Flask, request, jsonify, send_from_directory
 from engine import generate_sensitivity, calibrate_sensitivity
-from database import init_db, save_profile, list_profiles, delete_profile
+from database import init_db, save_profile, list_profiles, get_profile, delete_profile
 
 BASE = Path(__file__).resolve().parent
 app = Flask(__name__)
@@ -24,8 +24,8 @@ def generate():
     data = request.get_json(silent=True) or {}
     try:
         result = generate_sensitivity(data)
-        profile_id = save_profile(data, result)
-        return jsonify({"profile_id": profile_id, "result": result})
+        pid = save_profile(data.get("device", {}), result, data.get("profile_name", "Generated profile"))
+        return jsonify({"profile_id": pid, "result": result})
     except (TypeError, ValueError) as exc:
         return jsonify({"error": str(exc)}), 400
 
@@ -34,14 +34,19 @@ def calibrate():
     data = request.get_json(silent=True) or {}
     try:
         result = calibrate_sensitivity(data)
-        profile_id = save_profile(data.get("device", {}), result)
-        return jsonify({"profile_id": profile_id, "result": result})
+        pid = save_profile(data.get("device", {}), result, data.get("profile_name", "Calibrated profile"))
+        return jsonify({"profile_id": pid, "result": result})
     except (TypeError, ValueError) as exc:
         return jsonify({"error": str(exc)}), 400
 
 @app.get("/api/profiles")
 def profiles():
     return jsonify(list_profiles())
+
+@app.get("/api/profiles/<int:profile_id>")
+def profile(profile_id):
+    item = get_profile(profile_id)
+    return (jsonify(item), 200) if item else (jsonify({"error": "Profile not found"}), 404)
 
 @app.delete("/api/profiles/<int:profile_id>")
 def remove_profile(profile_id):
